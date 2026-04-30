@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>AI Dashboard 交互模式研究报告</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:#050911;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;line-height:1.6;}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:2px;}
+
+/* ── Left Nav ── */
+#sidebar{position:fixed;top:0;left:0;height:100vh;width:220px;background:#08101e;border-right:1px solid rgba(255,255,255,0.05);display:flex;flex-direction:column;z-index:100;padding:28px 0;}
+#sidebar .brand{padding:0 20px 20px;border-bottom:1px solid rgba(255,255,255,0.05);}
+#sidebar .brand h1{font-size:12px;font-weight:700;color:#f1f5f9;letter-spacing:.08em;text-transform:uppercase;}
+#sidebar .brand p{font-size:10px;color:#334155;margin-top:2px;}
+#sidebar nav{flex:1;overflow-y:auto;padding:16px 0;}
+.nav-section{padding:6px 20px 4px;font-size:9px;font-weight:600;color:#1e3a5f;letter-spacing:.12em;text-transform:uppercase;}
+.nav-item{display:flex;align-items:center;gap:8px;padding:7px 20px;font-size:11.5px;color:#475569;cursor:pointer;transition:all .2s;border-left:2px solid transparent;text-decoration:none;}
+.nav-item:hover,.nav-item.active{color:#e2e8f0;border-left-color:var(--accent,#3b82f6);background:rgba(59,130,246,0.05);}
+.nav-item .dot{width:6px;height:6px;border-radius:50%;background:var(--accent,#475569);flex-shrink:0;}
+
+/* ── Main ── */
+main{margin-left:220px;min-height:100vh;}
+section{padding:80px 60px;border-bottom:1px solid rgba(255,255,255,0.04);}
+section:nth-child(even){background:#070d1a;}
+
+/* ── Typography ── */
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:500;padding:3px 8px;border-radius:20px;}
+.section-label{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#334155;margin-bottom:12px;}
+h2.section-title{font-size:32px;font-weight:800;color:#f8fafc;line-height:1.2;margin-bottom:8px;}
+h3.product-title{font-size:22px;font-weight:700;color:#f1f5f9;margin-bottom:4px;}
+.subtitle{font-size:15px;color:#64748b;max-width:640px;}
+
+/* ── Hero ── */
+#hero{padding:0;min-height:100vh;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden;}
+.hero-bg{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 60% 40%,rgba(59,130,246,0.07) 0%,transparent 70%),radial-gradient(ellipse 50% 40% at 80% 80%,rgba(168,85,247,0.05) 0%,transparent 60%);}
+.hero-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,0.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.015) 1px,transparent 1px);background-size:48px 48px;}
+.hero-content{position:relative;padding:80px 60px;}
+.hero-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);font-size:11px;color:#93c5fd;margin-bottom:28px;}
+.hero-title{font-size:52px;font-weight:800;line-height:1.1;color:#f8fafc;margin-bottom:20px;max-width:700px;}
+.hero-title span{background:linear-gradient(135deg,#3b82f6,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:48px;max-width:680px;}
+.stat-card{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:20px;}
+.stat-num{font-size:28px;font-weight:800;color:#f1f5f9;}
+.stat-label{font-size:11px;color:#475569;margin-top:2px;}
+
+/* ── Product Cards Grid ── */
+.products-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.product-card{border-radius:16px;padding:20px;border:1px solid rgba(255,255,255,0.06);background:#0d1525;cursor:pointer;transition:all .25s;text-decoration:none;display:block;}
+.product-card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,0.12);background:#101c30;}
+.product-card .icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;font-size:16px;}
+.product-card h3{font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:4px;}
+.product-card p{font-size:11px;color:#475569;line-height:1.5;}
+.product-card .badge{font-size:9px;font-weight:500;padding:2px 7px;border-radius:20px;margin-top:10px;display:inline-block;}
+
+/* ── Product Deep-dive ── */
+.product-section{scroll-margin-top:20px;}
+.product-header{display:flex;align-items:flex-start;gap:16px;margin-bottom:32px;}
+.product-logo{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
+.product-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:32px;}
+.meta-item{background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.05);border-radius:12px;padding:14px 16px;}
+.meta-label{font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#334155;margin-bottom:6px;}
+.meta-value{font-size:12px;color:#94a3b8;line-height:1.5;}
+
+/* ── Screenshots ── */
+.screenshots-grid{display:grid;gap:10px;margin-bottom:28px;}
+.screenshots-grid.cols-2{grid-template-columns:1fr 1fr;}
+.screenshots-grid.cols-3{grid-template-columns:1fr 1fr 1fr;}
+.screenshots-grid.cols-2-1{grid-template-columns:2fr 1fr;}
+.screenshots-grid.cols-1-2{grid-template-columns:1fr 2fr;}
+.screenshot-card{border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.07);cursor:zoom-in;position:relative;group;}
+.screenshot-card img{width:100%;display:block;object-fit:cover;transition:transform .4s ease;}
+.screenshot-card:hover img{transform:scale(1.03);}
+.screenshot-card .img-placeholder{width:100%;background:linear-gradient(135deg,#0d1525,#111827);display:flex;align-items:center;justify-content:center;}
+.screenshot-card .caption{position:absolute;bottom:0;left:0;right:0;padding:10px 12px;background:linear-gradient(transparent,rgba(0,0,0,0.75));font-size:11px;color:#cbd5e1;opacity:0;transition:opacity .25s;}
+.screenshot-card:hover .caption{opacity:1;}
+.screenshot-card .pattern-tag{position:absolute;top:8px;left:8px;font-size:9px;padding:2px 7px;border-radius:20px;font-weight:500;}
+
+/* ── Patterns ── */
+.patterns-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;}
+.pattern-pill{font-size:11px;padding:5px 12px;border-radius:20px;border:1px solid;font-weight:500;}
+.highlight-box{border-radius:14px;padding:18px 20px;margin-top:24px;border-left:3px solid;}
+.highlight-box h4{font-size:12px;font-weight:600;margin-bottom:6px;}
+.highlight-box p{font-size:12px;line-height:1.6;color:#94a3b8;}
+
+/* ── Matrix Table ── */
+.matrix-table{width:100%;border-collapse:collapse;}
+.matrix-table th{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#475569;padding:10px 12px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.06);}
+.matrix-table td{padding:10px 12px;font-size:12px;color:#94a3b8;border-bottom:1px solid rgba(255,255,255,0.04);}
+.matrix-table tr:hover td{background:rgba(255,255,255,0.02);}
+.check{color:#10b981;font-size:14px;}
+.partial{color:#f97316;font-size:12px;}
+.cross{color:#334155;font-size:12px;}
+
+/* ── Lessons ── */
+.lessons-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.lesson-card{background:#0d1525;border:1px solid rgba(255,255,255,0.06);border-radius:16px;padding:24px;}
+.lesson-num{font-size:11px;font-weight:700;color:#1e3a5f;font-family:'JetBrains Mono',monospace;margin-bottom:10px;}
+.lesson-title{font-size:14px;font-weight:600;color:#e2e8f0;margin-bottom:8px;}
+.lesson-body{font-size:12px;color:#64748b;line-height:1.7;}
+.lesson-product-refs{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px;}
+
+/* ── Lightbox ── */
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:1000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+#lightbox.open{display:flex;}
+#lightbox img{max-width:85vw;max-height:85vh;border-radius:12px;object-fit:contain;}
+#lightbox-close{position:absolute;top:24px;right:28px;font-size:28px;color:#94a3b8;cursor:pointer;background:none;border:none;}
+#lightbox-caption{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);font-size:12px;color:#64748b;white-space:nowrap;}
+
+/* ── Animations ── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+.fade-in{opacity:0;animation:fadeUp .6s ease forwards;}
+</style>
+</head>
+<body>
+
+<!-- ─── Sidebar ─────────────────────────────────────────── -->
+<aside id="sidebar">
+  <div class="brand">
+    <h1>AI Dashboard 研究</h1>
+    <p>2026 · UX 竞品分析报告</p>
+  </div>
+  <nav>
+    <div class="nav-section">概览</div>
+    <a class="nav-item active" href="#hero"  style="--accent:#3b82f6"><span class="dot" style="--accent:#3b82f6"></span>封面</a>
+    <a class="nav-item" href="#overview"     style="--accent:#3b82f6"><span class="dot"></span>产品全景</a>
+    <a class="nav-item" href="#patterns-intro" style="--accent:#3b82f6"><span class="dot"></span>核心模式</a>
+    <a class="nav-item" href="#matrix"  style="--accent:#10b981"><span class="dot" style="background:#10b981"></span>模式矩阵</a>
+    <a class="nav-item" href="#lessons" style="--accent:#10b981"><span class="dot" style="background:#10b981"></span>设计借鉴</a>
+
+    <div class="nav-section" style="margin-top:8px;">Observability</div>
+    <a class="nav-item" href="#grafana"         style="--accent:#F46800"><span class="dot" style="background:#F46800"></span>Grafana</a>
+    <a class="nav-item" href="#grafana-mention" style="--accent:#F46800;padding-left:32px;font-size:10.5px;"><span class="dot" style="background:#F46800;opacity:.5;width:4px;height:4px;"></span>@提及系统</a>
+    <a class="nav-item" href="#grafana-signals" style="--accent:#F46800;padding-left:32px;font-size:10.5px;"><span class="dot" style="background:#F46800;opacity:.5;width:4px;height:4px;"></span>多信号关联</a>
+    <a class="nav-item" href="#grafana-agentic" style="--accent:#F46800;padding-left:32px;font-size:10.5px;"><span class="dot" style="background:#F46800;opacity:.5;width:4px;height:4px;"></span>Agentic 工具调用</a>
+    <a class="nav-item" href="#grafana-invest"  style="--accent:#F46800;padding-left:32px;font-size:10.5px;"><span class="dot" style="background:#F46800;opacity:.5;width:4px;height:4px;"></span>Deep Investigation</a>
+    <a class="nav-item" href="#datadog"    style="--accent:#7B16FF"><span class="dot" style="background:#7B16FF"></span>Datadog</a>
+    <a class="nav-item" href="#kibana"     style="--accent:#00BFB3"><span class="dot" style="background:#00BFB3"></span>Kibana</a>
+    <a class="nav-item" href="#splunk"     style="--accent:#E20082"><span class="dot" style="background:#E20082"></span>Splunk</a>
+
+    <div class="nav-section" style="margin-top:8px;">BI & Analytics</div>
+    <a class="nav-item" href="#tableau"       style="--accent:#1F77B4"><span class="dot" style="background:#1F77B4"></span>Tableau</a>
+    <a class="nav-item" href="#powerbi"       style="--accent:#F2C811"><span class="dot" style="background:#F2C811"></span>Power BI</a>
+    <a class="nav-item" href="#thoughtspot"   style="--accent:#2AB4E8"><span class="dot" style="background:#2AB4E8"></span>ThoughtSpot</a>
+    <a class="nav-item" href="#sigma"         style="--accent:#7C3AED"><span class="dot" style="background:#7C3AED"></span>Sigma</a>
+
+  </nav>
+</aside>
+
+<!-- ─── Main ─────────────────────────────────────────────── -->
+<main>
+
+<!-- ── Hero ── -->
+<section id="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-grid"></div>
+  <div class="hero-content">
+    <div class="hero-badge">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+      UX 竞品研究 · AI × Dashboard 交互模式
+    </div>
+    <h1 class="hero-title">AI 如何与<br/><span>Dashboard</span> 对话</h1>
+    <p class="subtitle">覆盖 8 款头部产品，深度分析对话框与可视化面板的联动设计——从 Grafana 的上下文锚定，到 ThoughtSpot 的三路精炼，提炼可直接用于运维 Dashboard 设计的交互范式。</p>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-num">8</div><div class="stat-label">产品深度分析</div></div>
+      <div class="stat-card"><div class="stat-num">12</div><div class="stat-label">核心交互模式</div></div>
+      <div class="stat-card"><div class="stat-num">10</div><div class="stat-label">可借鉴设计原则</div></div>
+      <div class="stat-card"><div class="stat-num">40+</div><div class="stat-label">产品截图</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Overview ── -->
+<section id="overview">
+  <div class="section-label">产品全景</div>
+  <h2 class="section-title">8 款头部产品</h2>
+  <p class="subtitle" style="margin-bottom:36px;">覆盖可观测性、BI 分析、自助分析三大赛道</p>
+  <div class="products-grid">
+    <a class="product-card" href="#grafana">
+      <div class="icon" style="background:rgba(244,104,0,0.15);">🔶</div>
+      <h3>Grafana</h3>
+      <p>@提及锚定 · 多信号关联分析 · 持久侧边栏</p>
+      <span class="badge" style="background:rgba(244,104,0,0.15);color:#fb923c;">Observability</span>
+    </a>
+    <a class="product-card" href="#datadog">
+      <div class="icon" style="background:rgba(123,22,255,0.15);">🟣</div>
+      <h3>Datadog Bits AI</h3>
+      <p>全页 / 侧边双模式 · Watchdog 自动异常检测</p>
+      <span class="badge" style="background:rgba(123,22,255,0.15);color:#c084fc;">Observability</span>
+    </a>
+    <a class="product-card" href="#kibana">
+      <div class="icon" style="background:rgba(0,191,179,0.15);">🟦</div>
+      <h3>Kibana / Elastic</h3>
+      <p>NL → ES|QL 完整管线 · 快捷键呼出</p>
+      <span class="badge" style="background:rgba(0,191,179,0.15);color:#2dd4bf;">Observability</span>
+    </a>
+    <a class="product-card" href="#splunk">
+      <div class="icon" style="background:rgba(226,0,130,0.15);">🔴</div>
+      <h3>Splunk AI</h3>
+      <p>写 / 解释 / 文档 三模式 · 模板生成</p>
+      <span class="badge" style="background:rgba(226,0,130,0.15);color:#f472b6;">Observability</span>
+    </a>
+    <a class="product-card" href="#tableau">
+      <div class="icon" style="background:rgba(31,119,180,0.15);">🔵</div>
+      <h3>Tableau Agent</h3>
+      <p>NL → 可交互图表 · Pulse 主动推送</p>
+      <span class="badge" style="background:rgba(31,119,180,0.15);color:#60a5fa;">BI</span>
+    </a>
+    <a class="product-card" href="#powerbi">
+      <div class="icon" style="background:rgba(242,200,17,0.15);">🟡</div>
+      <h3>Power BI Copilot</h3>
+      <p>聊天中渲染真实图表 · 报告范围 / 跨域双模</p>
+      <span class="badge" style="background:rgba(242,200,17,0.15);color:#fbbf24;">BI</span>
+    </a>
+    <a class="product-card" href="#thoughtspot">
+      <div class="icon" style="background:rgba(42,180,232,0.15);">🔷</div>
+      <h3>ThoughtSpot Spotter</h3>
+      <p>对话 + Token搜索 + 下钻 三路精炼</p>
+      <span class="badge" style="background:rgba(42,180,232,0.15);color:#38bdf8;">Analytics</span>
+    </a>
+    <a class="product-card" href="#sigma">
+      <div class="icon" style="background:rgba(124,58,237,0.15);">🟪</div>
+      <h3>Sigma Ask Sigma</h3>
+      <p>思维链可见 + 点击纠错 · 一键转工作表</p>
+      <span class="badge" style="background:rgba(124,58,237,0.15);color:#a78bfa;">Analytics</span>
+    </a>
+  </div>
+</section>
+
+<!-- ── Core Patterns Intro ── -->
+<section id="patterns-intro">
+  <div class="section-label">核心发现</div>
+  <h2 class="section-title">5 种主流交互范式</h2>
+  <p class="subtitle" style="margin-bottom:40px;">跨 8 款产品的归纳，每种范式都有对应的适用场景</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+    <div style="background:#0d1525;border:1px solid rgba(255,255,255,0.06);border-radius:16px;padding:24px;border-left:3px solid #3b82f6;">
+      <div style="font-size:11px;font-weight:700;color:#3b82f6;letter-spacing:.08em;margin-bottom:10px;">① 侧边栏持久在场</div>
+      <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:8px;">AI 始终可见，不打断操作流</div>
+      <div style="font-size:12px;color:#64748b;line-height:1.7;">用户无需离开当前页面就能提问。侧边栏和 Dashboard 同时可见，问题和数据保持视觉连接。Grafana、Datadog、Power BI 均采用此模式。</div>
+      <div style="margin-top:12px;font-size:10px;color:#334155;">代表产品：Grafana · Datadog · Power BI · Hex</div>
+    </div>
+    <div style="background:#0d1525;border:1px solid rgba(255,255,255,0.06);border-radius:16px;padding:24px;border-left:3px solid #a855f7;">
+      <div style="font-size:11px;font-weight:700;color:#a855f7;letter-spacing:.08em;margin-bottom:10px;">② 上下文锚定</div>
+      <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:8px;">@提及 · 点击选中 · 范围限定</div>
+      <div style="font-size:12px;color:#64748b;line-height:1.7;">让用户明确指定"我在问什么"，而不是让 AI 猜。Grafana 的 @ 系统最典型——输入 @panel 直接将某个图表注入 context。</div>
+      <div style="margin-top:12px;font-size:10px;color:#334155;">代表产品：Grafana(@提及) · ThoughtSpot(点击图表) · Power BI(报告范围)</div>
+    </div>
+    <div style="background:#0d1525;border:1px solid rgba(255,255,255,0.06);border-radius:16px;padding:24px;border-left:3px solid #10b981;">
+      <div style="font-size:11px;font-weight:700;color:#10b981;letter-spacing:.08em;margin-bottom:10px;">③ 聊天内嵌真实可视化</div>
+      <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:8px;">AI 回复不是文字，是真实图表</div>
+      <div style="font-size:12px;color:#64748b;line-height:1.7;">回复气泡里直接渲染可交互的 mini chart / table，而不是"数据显示…"这样的文字摘要。Power BI 最典型，ThoughtSpot 的所有结果均可下钻。</div>
+      <div style="margin-top:12px;font-size:10px;color:#334155;">代表产品：Power BI · Datadog · Sigma · ThoughtSpot</div>
+    </div>
+    <div style="background:#0d1525;border:1px solid rgba(255,255,255,0.06);border-radius:16px;padding:24px;border-left:3px solid #f97316;">
+      <div style="font-size:11px;font-weight:700;color:#f97316;letter-spacing:.08em;margin-bottom:10px;">④ 推理过程透明</div>
+      <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:8px;">让用户看到 AI 怎么想的</div>
+      <div style="font-size:12px;color:#64748b;line-height:1.7;">显示 AI 的分析步骤，并允许用户点击任意一步纠正。Sigma 的思维链最彻底——每个推理节点都可编辑，建立信任感的同时保留用户控制权。</div>
+      <div style="margin-top:12px;font-size:10px;color:#334155;">代表产品：Sigma · Kibana(NL→ES|QL) · Splunk(逐行解释)</div>
+    </div>
+    <div style="background:#0d1525;border:1px solid rgba(255,255,255,0.06);border-radius:16px;padding:24px;border-left:3px solid #ef4444;grid-column:span 2;">
+      <div style="font-size:11px;font-weight:700;color:#ef4444;letter-spacing:.08em;margin-bottom:10px;">⑤ 主动发声（Proactive Push）</div>
+      <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:8px;">Dashboard 主动找你，而不是等你问</div>
+      <div style="font-size:12px;color:#64748b;line-height:1.7;">不用用户主动提问——指标异常、趋势变化时系统自动推送洞察。Tableau Pulse 完全基于此模式；Datadog Watchdog 在后台持续扫描并在对话区冒泡。这是与传统查询式 AI 的最大区别，也是运维场景最高价值的模式——用户不可能 24 小时盯屏幕。</div>
+      <div style="margin-top:12px;font-size:10px;color:#334155;">代表产品：Tableau Pulse · Datadog Watchdog · Grafana Sift</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- ── Matrix ── -->
+<section id="matrix">
+  <div class="section-label">横向对比</div>
+  <h2 class="section-title">交互模式矩阵</h2>
+  <p class="subtitle" style="margin-bottom:36px;">8 款产品 × 12 种交互模式的覆盖情况</p>
+  <div style="overflow-x:auto;border-radius:16px;border:1px solid rgba(255,255,255,0.06);">
+  <table class="matrix-table">
+    <thead style="background:#0d1525;">
+      <tr>
+        <th>产品</th>
+        <th>侧边栏</th>
+        <th>@锚定</th>
+        <th>内嵌图表</th>
+        <th>推理透明</th>
+        <th>主动发声</th>
+        <th>三路精炼</th>
+        <th>无缝交接</th>
+        <th>双模式</th>
+        <th>建议起点</th>
+        <th>移动端</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td style="font-weight:600;color:#e2e8f0;">Grafana</td><td><span class="check">✓</span></td><td><span class="check">✓✓</span></td><td><span class="partial">△</span></td><td><span class="check">✓</span></td><td><span class="partial">△</span></td><td><span class="cross">–</span></td><td><span class="partial">△</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="cross">–</span></td></tr>
+      <tr><td style="font-weight:600;color:#e2e8f0;">Datadog</td><td><span class="check">✓</span></td><td><span class="partial">△</span></td><td><span class="check">✓</span></td><td><span class="partial">△</span></td><td><span class="check">✓✓</span></td><td><span class="cross">–</span></td><td><span class="cross">–</span></td><td><span class="check">✓✓</span></td><td><span class="check">✓</span></td><td><span class="check">✓</span></td></tr>
+      <tr><td style="font-weight:600;color:#e2e8f0;">Kibana</td><td><span class="partial">△</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="check">✓✓</span></td><td><span class="cross">–</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="cross">–</span></td></tr>
+      <tr><td style="font-weight:600;color:#e2e8f0;">Splunk</td><td><span class="cross">–</span></td><td><span class="cross">–</span></td><td><span class="cross">–</span></td><td><span class="check">✓✓</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="partial">△</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="cross">–</span></td></tr>
+      <tr><td style="font-weight:600;color:#e2e8f0;">Tableau</td><td><span class="check">✓</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="partial">△</span></td><td><span class="check">✓✓</span></td><td><span class="cross">–</span></td><td><span class="partial">△</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="cross">–</span></td></tr>
+      <tr><td style="font-weight:600;color:#e2e8f0;">Power BI</td><td><span class="check">✓</span></td><td><span class="cross">–</span></td><td><span class="check">✓✓</span></td><td><span class="partial">△</span></td><td><span class="partial">△</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="check">✓✓</span></td><td><span class="check">✓</span></td><td><span class="cross">–</span></td></tr>
+      <tr><td style="font-weight:600;color:#e2e8f0;">ThoughtSpot</td><td><span class="partial">△</span></td><td><span class="check">✓</span></td><td><span class="check">✓✓</span></td><td><span class="partial">△</span></td><td><span class="partial">△</span></td><td><span class="check">✓✓</span></td><td><span class="check">✓</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="cross">–</span></td></tr>
+      <tr><td style="font-weight:600;color:#e2e8f0;">Sigma</td><td><span class="cross">–</span></td><td><span class="partial">△</span></td><td><span class="check">✓</span></td><td><span class="check">✓✓</span></td><td><span class="cross">–</span></td><td><span class="partial">△</span></td><td><span class="check">✓✓</span></td><td><span class="cross">–</span></td><td><span class="check">✓</span></td><td><span class="cross">–</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div style="display:flex;gap:20px;margin-top:14px;font-size:11px;color:#334155;">
+    <span><span class="check">✓✓</span> 行业领先</span>
+    <span><span class="check">✓</span> 支持</span>
+    <span><span class="partial">△</span> 部分支持</span>
+    <span><span class="cross">–</span> 不支持</span>
+  </div>
+</section>
+
+<!-- ── Lessons ── -->
+<section id="lessons">
+  <div class="section-label">设计借鉴</div>
+  <h2 class="section-title">10 条可直接用于运维 Dashboard 的设计原则</h2>
+  <p class="subtitle" style="margin-bottom:40px;">从 8 款产品中提炼，特别针对计算集群运维场景</p>
+  <div class="lessons-grid">
+    <div class="lesson-card">
+      <div class="lesson-num">01</div>
+      <div class="lesson-title">侧边栏 > 弹窗 > 全页</div>
+      <div class="lesson-body">8 款头部产品中有 6 款采用侧边栏。原因很简单：用户需要同时看到数据和对话。运维场景里尤其关键——提问时不能看不到指标，否则问题会失去 context。</div>
+      <div class="lesson-product-refs">
+        <span class="tag" style="background:rgba(244,104,0,.1);color:#fb923c;border:1px solid rgba(244,104,0,.2);">Grafana</span>
+        <span class="tag" style="background:rgba(123,22,255,.1);color:#c084fc;border:1px solid rgba(123,22,255,.2);">Datadog</span>
+        <span class="tag" style="background:rgba(242,200,17,.1);color:#fbbf24;border:1px solid rgba(242,200,17,.2);">Power BI</span>
+      </div>
+    </div>
+    <div class="lesson-card">
+      <div class="lesson-num">02</div>
+      <div class="lesson-title">@ 提及系统解决"AI 不知道你在问什么"</div>
+      <div class="lesson-body">运维 Dashboard 有几十个指标，模糊自然语言很难定位到具体卡片。加入 @ 提及机制：输入 @NPU @XYZ01 @昨天，变成 tag pill 嵌入输入框，AI 直接锚定而不是猜。</div>
+      <div class="lesson-product-refs">
+        <span class="tag" style="background:rgba(244,104,0,.1);color:#fb923c;border:1px solid rgba(244,104,0,.2);">Grafana ✓✓</span>
+      </div>
+    </div>
+    <div class="lesson-card">
+      <div class="lesson-num">03</div>
+      <div class="lesson-title">回复里嵌 mini-card，而不是文字摘要</div>
+      <div class="lesson-body">"NPU 利用率 78%" 这句话不如直接嵌一个带趋势线的 mini 卡片。用户看到真实数据而不是 AI 的描述，信任感天然更高，也减少了"我去 Dashboard 里确认一下"的跳转摩擦。</div>
+      <div class="lesson-product-refs">
+        <span class="tag" style="background:rgba(242,200,17,.1);color:#fbbf24;border:1px solid rgba(242,200,17,.2);">Power BI ✓✓</span>
+        <span class="tag" style="background:rgba(42,180,232,.1);color:#38bdf8;border:1px solid rgba(42,180,232,.2);">ThoughtSpot</span>
+      </div>
+    </div>
+    <div class="lesson-card">
+      <div class="lesson-num">04</div>
+      <div class="lesson-title">展示推理步骤，并允许点击纠错</div>
+      <div class="lesson-body">AI 给出根因分析时，展示分析路径：`锁定集群 → 筛选时间 → 发现异常节点`。用户可以点击任一步说"不对，这里应该是..."，AI 从那步重新执行。建立信任的同时保留控制权。</div>
+      <div class="lesson-product-refs">
+        <span class="tag" style="background:rgba(124,58,237,.1);color:#a78bfa;border:1px solid rgba(124,58,237,.2);">Sigma ✓✓</span>
+        <span class="tag" style="background:rgba(0,191,179,.1);color:#2dd4bf;border:1px solid rgba(0,191,179,.2);">Kibana</span>
+      </div>
+    </div>
+    <div class="lesson-card">
+      <div class="lesson-num">05</div>
+      <div class="lesson-title">提供建议起点，消除空白框焦虑</div>
+      <div class="lesson-body">第一次打开对话框的用户不知道能问什么。快捷 chip 是标配，但更好的做法是根据当前 Dashboard 状态动态生成建议——"当前 HBM 利用率偏高，要分析原因吗？"比静态 chip 更有价值。</div>
+      <div class="lesson-product-refs">
+        <span class="tag" style="background:rgba(31,119,180,.1);color:#60a5fa;border:1px solid rgba(31,119,180,.2);">Tableau</span>
+        <span class="tag" style="background:rgba(123,22,255,.1);color:#c084fc;border:1px solid rgba(123,22,255,.2);">Datadog</span>
+        <span class="tag" style="background:rgba(42,180,232,.1);color:#38bdf8;border:1px solid rgba(42,180,232,.2);">ThoughtSpot</span>
+      </div>
+    </div>
+    <div class="lesson-card">
+      <div class="lesson-num">06</div>
+      <div class="lesson-title">三路精炼：对话 + 参数筛选 + 可视化下钻</div>
+      <div class="lesson-body">只提供"再输一句话"是不够的。用户得到 AI 回复后应该有三条路：继续对话追问（模糊探索）、点击 tag 修改集群/时间/指标（精确过滤）、点击卡片下钻（视觉探索）。三条路对应三种认知状态。</div>
+      <div class="lesson-product-refs">
+        <span class="tag" style="background:rgba(42,180,232,.1);color:#38bdf8;border:1px solid rgba(42,180,232,.2);">ThoughtSpot ✓✓</span>
+      </div>
+    </div>
+    <div class="lesson-card">
+      <div class="lesson-num">07</div>
+      <div class="lesson-title">主动发声 = 最高价值的 AI 交互</div>
+      <div class="lesson-body">运维工程师不可能 24h 盯屏幕。指标异常时 AI 主动在对话区冒泡（"HBM 利用率刚突破 90%，要分析吗？"），比任何查询框都有价值。响应式 AI + 主动推送 AI 必须并存。</div>
+      <div class="lesson-product-refs">
+        <span class="tag" style="background:rgba(31,119,180,.1);color:#60a5fa;border:1px solid rgba(31,119,180,.2);">Tableau Pulse ✓✓</span>
+        <span class="tag" style="background:rgba(123,22,255,.1);color:#c084fc;border:1px solid rgba(123,22,255,.2);">Datadog Watchdog</span>
+      </div>
+    </div>
+    <div class="lesson-card">
+      <div class="lesson-num">08</div>
+      <div class="lesson-title">AI 生成的结果要能"无缝交接"给用户编辑</div>
+      <div class="lesson-body">AI 回答问题后，用户可能想进一步调整——修改时间范围、换一个维度、导出数据。提供"在 Dashboard 里打开"或"转为可编辑视图"的一键按钮，让 AI 结果成为分析起点而非终点。</div>
+      <div class="lesson-product-refs">
+        <span class="tag" style="background:rgba(124,58,237,.1);color:#a78bfa;border:1px solid rgba(124,58,237,.2);">Sigma ✓✓</span>
+        <span class="tag" style="background:rgba(0,191,179,.1);color:#2dd4bf;border:1px solid rgba(0,191,179,.2);">Kibana</span>
+      </div>
+    </div>
+    <div class="lesson-card">
+      <div class="lesson-num">09</div>
+      <div class="lesson-title">高风险操作用"模板+确认"，不直接执行</div>
+      <div class="lesson-body">Splunk 的"模板起点"策略值得借鉴：AI 生成操作建议，但需要用户手动确认才执行。运维场景里某些操作（重启节点、迁移作业）风险极高，AI 不应该静默执行，必须有一个明确的人工确认步骤。</div>
+      <div class="lesson-product-refs">
+        <span class="tag" style="background:rgba(226,0,130,.1);color:#f472b6;border:1px solid rgba(226,0,130,.2);">Splunk ✓✓</span>
+      </div>
+    </div>
+    <div class="lesson-card">
+      <div class="lesson-num">10</div>
+      <div class="lesson-title">明确区分 AI 的"范围"</div>
+      <div class="lesson-body">Power BI 的报告范围窗格 vs. 跨域全页 Copilot 设计很聪明：用户知道 AI 现在能"看到"什么范围的数据。运维 Dashboard 同理——AI 是在看当前集群，还是全集群？是实时数据，还是历史数据？范围不明确会导致信任问题。</div>
+      <div class="lesson-product-refs">
+        <span class="tag" style="background:rgba(242,200,17,.1);color:#fbbf24;border:1px solid rgba(242,200,17,.2);">Power BI ✓✓</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- ── GRAFANA OVERVIEW ── -->
+<section id="grafana" class="product-section">
+  <div class="product-header">
+    <div class="product-logo" style="background:rgba(244,104,0,0.15);font-size:24px;">🔶</div>
+    <div>
+      <div style="font-size:10px;font-weight:600;color:#F46800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">Observability · GA Oct 2025</div>
+      <h3 class="product-title">Grafana Assistant</h3>
+      <p style="font-size:13px;color:#64748b;">全栈 AI 可观测性平台——从对话式查询到多 Agent 深度调查，覆盖 Metrics / Logs / Traces / Profiles 四信号全链路分析</p>
+    </div>
+  </div>
+
+  <div class="product-meta" style="grid-template-columns:repeat(4,1fr);">
+    <div class="meta-item"><div class="meta-label">AI 位置</div><div class="meta-value">右侧持久侧边栏<br/>顶栏 ✨ 图标入口</div></div>
+    <div class="meta-item"><div class="meta-label">上下文锚定</div><div class="meta-value">@ 提及系统<br/>数据源 / Panel / Dashboard</div></div>
+    <div class="meta-item"><div class="meta-label">四信号融合</div><div class="meta-value">Metrics · Logs<br/>Traces · Profiles</div></div>
+    <div class="meta-item"><div class="meta-label">Agentic 能力</div><div class="meta-value">MCP 工具调用<br/>GitHub · Slack · 自定义</div></div>
+  </div>
+
+  <!-- 全景截图：完整 Dashboard + AI 侧边栏 -->
+  <div class="screenshots-grid cols-2" style="margin-bottom:16px;">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:300px;">
+        <img src="AI_Report_Assets/grafana_shot_02.png" alt="Grafana 全景：Dashboard + AI 侧边栏" style="width:100%;height:100%;object-fit:cover;object-position:top;"/>
+      </div>
+      <div class="caption">Grafana 全景：Dashboard 与 AI 助手侧边栏同时可见，右侧自动推荐关联 Dashboard</div>
+      <div class="pattern-tag" style="background:rgba(244,104,0,.2);color:#fb923c;">产品全貌</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:300px;">
+        <img src="AI_Report_Assets/grafana_shot_01.png" alt="Grafana AI 对话：内嵌指标图" style="width:100%;height:100%;object-fit:cover;object-position:top;"/>
+      </div>
+      <div class="caption">AI 回复中直接内嵌折线图，结果即数据——不是文字描述，而是可视化本身</div>
+      <div class="pattern-tag" style="background:rgba(244,104,0,.2);color:#fb923c;">内嵌可视化</div>
+    </div>
+  </div>
+
+  <!-- 功能亮点 4 块 -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;">
+    <a href="#grafana-mention" style="display:block;background:rgba(244,104,0,0.06);border:1px solid rgba(244,104,0,0.15);border-radius:12px;padding:16px;text-decoration:none;transition:all .2s;" onmouseover="this.style.borderColor='rgba(244,104,0,0.4)'" onmouseout="this.style.borderColor='rgba(244,104,0,0.15)'">
+      <div style="font-size:18px;margin-bottom:8px;">@</div>
+      <div style="font-size:12px;font-weight:600;color:#fb923c;margin-bottom:4px;">@提及上下文系统</div>
+      <div style="font-size:11px;color:#475569;line-height:1.5;">输入 @ 即弹出锚点列表，Panel / 数据源变成 pill tag 注入 AI context</div>
+    </a>
+    <a href="#grafana-signals" style="display:block;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.15);border-radius:12px;padding:16px;text-decoration:none;transition:all .2s;" onmouseover="this.style.borderColor='rgba(16,185,129,0.4)'" onmouseout="this.style.borderColor='rgba(16,185,129,0.15)'">
+      <div style="font-size:18px;margin-bottom:8px;">⚡</div>
+      <div style="font-size:12px;font-weight:600;color:#6ee7b7;margin-bottom:4px;">多信号关联分析</div>
+      <div style="font-size:11px;color:#475569;line-height:1.5;">Metrics + Logs + Traces + Profiles 跨信号根因定位</div>
+    </a>
+    <a href="#grafana-agentic" style="display:block;background:rgba(168,85,247,0.06);border:1px solid rgba(168,85,247,0.15);border-radius:12px;padding:16px;text-decoration:none;transition:all .2s;" onmouseover="this.style.borderColor='rgba(168,85,247,0.4)'" onmouseout="this.style.borderColor='rgba(168,85,247,0.15)'">
+      <div style="font-size:18px;margin-bottom:8px;">🤖</div>
+      <div style="font-size:12px;font-weight:600;color:#c084fc;margin-bottom:4px;">Agentic 工具调用</div>
+      <div style="font-size:11px;color:#475569;line-height:1.5;">MCP 驱动，可调用 GitHub 提 PR、Slack 通知、自定义工具</div>
+    </a>
+    <a href="#grafana-invest" style="display:block;background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.15);border-radius:12px;padding:16px;text-decoration:none;transition:all .2s;" onmouseover="this.style.borderColor='rgba(59,130,246,0.4)'" onmouseout="this.style.borderColor='rgba(59,130,246,0.15)'">
+      <div style="font-size:18px;margin-bottom:8px;">🔍</div>
+      <div style="font-size:12px;font-weight:600;color:#93c5fd;margin-bottom:4px;">Deep Investigation</div>
+      <div style="font-size:11px;color:#475569;line-height:1.5;">多 Agent 并行调查，生成 Summary / Report / Timeline 结构化报告</div>
+    </a>
+  </div>
+
+  <div class="patterns-list">
+    <span class="pattern-pill" style="background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.25);color:#93c5fd;">侧边栏持久</span>
+    <span class="pattern-pill" style="background:rgba(168,85,247,.1);border-color:rgba(168,85,247,.25);color:#c084fc;">@提及锚定</span>
+    <span class="pattern-pill" style="background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.25);color:#6ee7b7;">四信号融合</span>
+    <span class="pattern-pill" style="background:rgba(249,115,22,.1);border-color:rgba(249,115,22,.25);color:#fdba74;">MCP Agentic</span>
+    <span class="pattern-pill" style="background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.25);color:#fca5a5;">多 Agent 并行</span>
+    <span class="pattern-pill" style="background:rgba(244,104,0,.1);border-color:rgba(244,104,0,.25);color:#fb923c;">NL→PromQL/LogQL</span>
+  </div>
+</section>
+
+<!-- ── GRAFANA: @提及系统 ── -->
+<section id="grafana-mention" class="product-section" style="background:#070d1a;">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+    <div style="width:28px;height:28px;border-radius:8px;background:rgba(244,104,0,0.15);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#F46800;">@</div>
+    <div>
+      <div style="font-size:9px;font-weight:600;color:#F46800;letter-spacing:.12em;text-transform:uppercase;">Grafana · 交互模式 01</div>
+      <h3 style="font-size:20px;font-weight:700;color:#f1f5f9;line-height:1.2;">@提及上下文系统</h3>
+    </div>
+  </div>
+  <p style="font-size:13px;color:#64748b;margin-bottom:28px;max-width:680px;">解决"AI 不知道你在问哪个指标"的根本问题。在输入框输入 @ 弹出锚点列表，选择后变成 pill tag 嵌入输入框，AI 精准获得上下文而不是猜测。</p>
+
+  <div class="screenshots-grid cols-2" style="margin-bottom:20px;">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:320px;">
+        <img src="AI_Report_Assets/grafana_shot_01.png" alt="@提及系统与内嵌图" style="width:100%;height:100%;object-fit:cover;object-position:top;"/>
+      </div>
+      <div class="caption">侧边栏对话历史：可见 @grafanacloud-f4ac90 数据源 pill，AI 回复中内嵌指标折线图</div>
+      <div class="pattern-tag" style="background:rgba(244,104,0,.2);color:#fb923c;">@提及 + 内嵌图</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div class="screenshot-card" onclick="openLightbox(this)" style="flex:1;">
+        <div class="img-placeholder" style="height:153px;">
+          <img src="AI_Report_Assets/grafana_02.png" alt="@提及选择器弹窗" style="width:100%;height:100%;object-fit:cover;"/>
+        </div>
+        <div class="caption">输入 @ 弹出锚点选择器——数据源、Panel、Dashboard 全部可选</div>
+        <div class="pattern-tag" style="background:rgba(244,104,0,.2);color:#fb923c;">锚点弹窗</div>
+      </div>
+      <div class="screenshot-card" onclick="openLightbox(this)" style="flex:1;">
+        <div class="img-placeholder" style="height:153px;">
+          <img src="AI_Report_Assets/grafana_03.gif" alt="查询生成动画" style="width:100%;height:100%;object-fit:cover;"/>
+        </div>
+        <div class="caption">选中数据源后 AI 自动生成 PromQL 查询，可直接插入 Panel 编辑器</div>
+        <div class="pattern-tag" style="background:rgba(244,104,0,.2);color:#fb923c;">NL→PromQL</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- @提及的三类锚点 -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;">
+    <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:16px;">
+      <div style="font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#F46800;margin-bottom:10px;">锚点类型 1</div>
+      <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:6px;">数据源</div>
+      <div style="font-size:12px;color:#64748b;line-height:1.6;">@prometheus-prod、@loki-logs、@tempo-traces。选中后 AI 知道该查哪个数据源，生成对应语言（PromQL / LogQL / TraceQL）的查询。</div>
+    </div>
+    <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:16px;">
+      <div style="font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#F46800;margin-bottom:10px;">锚点类型 2</div>
+      <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:6px;">Panel / Dashboard</div>
+      <div style="font-size:12px;color:#64748b;line-height:1.6;">@NPU-Utilization-Panel。AI 直接获取该 Panel 的数据快照和配置，可对其提问、优化，或以其为基础生成新图表。</div>
+    </div>
+    <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:16px;">
+      <div style="font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#F46800;margin-bottom:10px;">锚点类型 3</div>
+      <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:6px;">多轮 context 积累</div>
+      <div style="font-size:12px;color:#64748b;line-height:1.6;">对话历史本身也可以被 @，支持批量操作："把刚才提到的三个 panel 都改成 24h 范围"，AI 理解引用并批量执行。</div>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(244,104,0,0.06);border-left-color:#F46800;">
+    <h4 style="color:#fb923c;">为什么 @提及是 Dashboard AI 的关键设计</h4>
+    <p>运维 Dashboard 有几十上百个指标，模糊问"CPU 怎么了"毫无价值。@提及系统逼迫用户明确意图，同时让 AI 获得精确 context，两者都受益。相比其他产品"AI 猜你在问什么"，这是最省认知摩擦、最准确的上下文注入方式。对我们的运维 Dashboard 设计：@集群名、@节点、@时间范围应该是标配输入组件。</p>
+  </div>
+</section>
+
+<!-- ── GRAFANA: 多信号关联分析 ── -->
+<section id="grafana-signals" class="product-section">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+    <div style="width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.15);display:flex;align-items:center;justify-content:center;font-size:14px;">⚡</div>
+    <div>
+      <div style="font-size:9px;font-weight:600;color:#10b981;letter-spacing:.12em;text-transform:uppercase;">Grafana · 交互模式 02</div>
+      <h3 style="font-size:20px;font-weight:700;color:#f1f5f9;line-height:1.2;">多信号关联分析</h3>
+    </div>
+  </div>
+  <p style="font-size:13px;color:#64748b;margin-bottom:28px;max-width:680px;">Grafana 是唯一同时持有 Metrics / Logs / Traces / Profiles 四种信号的平台。AI 可以跨信号关联根因——某个 CPU 异常，同时查日志报错、追踪调用链、分析 Flame Graph。</p>
+
+  <div class="screenshots-grid cols-2" style="margin-bottom:16px;">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:280px;">
+        <img src="AI_Report_Assets/grafana_shot_03.png" alt="多区域 CPU 对比分析" style="width:100%;height:100%;object-fit:cover;object-position:top;"/>
+      </div>
+      <div class="caption">AI 跨区域对比 CPU 利用率，回复中内嵌折线图 + 自动生成 Follow-up 快捷按钮（Compare Latency / Rate / Profile CPU）</div>
+      <div class="pattern-tag" style="background:rgba(16,185,129,.2);color:#6ee7b7;">多维对比 + Follow-up</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:280px;">
+        <img src="AI_Report_Assets/grafana_shot_04.png" alt="Profiles Flame Graph + AI 联动" style="width:100%;height:100%;object-fit:cover;object-position:top;"/>
+      </div>
+      <div class="caption">Profiles 视图（左）与 AI 侧边栏（右）联动——AI 直接分析 checkoutservice 的 CPU Flame Graph</div>
+      <div class="pattern-tag" style="background:rgba(16,185,129,.2);color:#6ee7b7;">Profiles 信号分析</div>
+    </div>
+  </div>
+
+  <div class="screenshots-grid cols-3" style="margin-bottom:20px;">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:180px;">
+        <img src="AI_Report_Assets/grafana_04.gif" alt="Grafana 多信号关联" style="width:100%;height:100%;object-fit:cover;"/>
+      </div>
+      <div class="caption">Metrics + Logs 联动——指标异常时自动定位对应时段的日志记录</div>
+      <div class="pattern-tag" style="background:rgba(16,185,129,.2);color:#6ee7b7;">Metrics→Logs</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:180px;">
+        <img src="AI_Report_Assets/grafana_05.png" alt="Grafana Traces 分析" style="width:100%;height:100%;object-fit:cover;"/>
+      </div>
+      <div class="caption">Traces 分析——AI 从慢 span 反推服务调用瓶颈</div>
+      <div class="pattern-tag" style="background:rgba(16,185,129,.2);color:#6ee7b7;">Traces 信号</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:180px;">
+        <img src="AI_Report_Assets/grafana_09.png" alt="Grafana 查询优化" style="width:100%;height:100%;object-fit:cover;"/>
+      </div>
+      <div class="caption">AI 自动优化 PromQL 查询性能，解释每个修改的理由</div>
+      <div class="pattern-tag" style="background:rgba(16,185,129,.2);color:#6ee7b7;">查询优化</div>
+    </div>
+  </div>
+
+  <!-- 四信号流程图 -->
+  <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:20px;margin-bottom:20px;">
+    <div style="font-size:10px;font-weight:600;color:#334155;letter-spacing:.1em;text-transform:uppercase;margin-bottom:14px;">四信号关联根因路径</div>
+    <div style="display:flex;align-items:center;gap:0;flex-wrap:wrap;">
+      <div style="background:rgba(244,104,0,.1);border:1px solid rgba(244,104,0,.25);border-radius:8px;padding:10px 14px;text-align:center;">
+        <div style="font-size:10px;font-weight:600;color:#fb923c;">Metrics</div>
+        <div style="font-size:10px;color:#475569;margin-top:2px;">CPU 利用率异常</div>
+      </div>
+      <div style="color:#334155;padding:0 8px;font-size:16px;">→</div>
+      <div style="background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.25);border-radius:8px;padding:10px 14px;text-align:center;">
+        <div style="font-size:10px;font-weight:600;color:#93c5fd;">Logs</div>
+        <div style="font-size:10px;color:#475569;margin-top:2px;">同时段 ERROR 日志</div>
+      </div>
+      <div style="color:#334155;padding:0 8px;font-size:16px;">→</div>
+      <div style="background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.25);border-radius:8px;padding:10px 14px;text-align:center;">
+        <div style="font-size:10px;font-weight:600;color:#c084fc;">Traces</div>
+        <div style="font-size:10px;color:#475569;margin-top:2px;">慢 span 定位服务</div>
+      </div>
+      <div style="color:#334155;padding:0 8px;font-size:16px;">→</div>
+      <div style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);border-radius:8px;padding:10px 14px;text-align:center;">
+        <div style="font-size:10px;font-weight:600;color:#6ee7b7;">Profiles</div>
+        <div style="font-size:10px;color:#475569;margin-top:2px;">Flame Graph 定位热点函数</div>
+      </div>
+      <div style="color:#334155;padding:0 8px;font-size:16px;">→</div>
+      <div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);border-radius:8px;padding:10px 14px;text-align:center;">
+        <div style="font-size:10px;font-weight:600;color:#fca5a5;">根因</div>
+        <div style="font-size:10px;color:#475569;margin-top:2px;">具体代码 / 配置</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(16,185,129,0.06);border-left-color:#10b981;">
+    <h4 style="color:#6ee7b7;">为什么其他产品做不到：信号孤岛问题</h4>
+    <p>Datadog 虽然也有四信号，但 AI 的关联深度不如 Grafana 原生。Kibana 专注 Logs/Metrics，Splunk 专注日志。Grafana 的优势在于同一 AI 对话中可以跨信号跳转——看到 Metrics 异常，直接让 AI "去查对应的 Logs 和 Traces"，不需要切换产品。对运维 Dashboard 设计的启示：如果未来有多种信号（GPU 利用率 + 作业日志 + 调用链），AI 对话入口应该能跨信号引用。</p>
+  </div>
+</section>
+
+<!-- ── GRAFANA: Agentic 工具调用 ── -->
+<section id="grafana-agentic" class="product-section" style="background:#070d1a;">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+    <div style="width:28px;height:28px;border-radius:8px;background:rgba(168,85,247,0.15);display:flex;align-items:center;justify-content:center;font-size:14px;">🤖</div>
+    <div>
+      <div style="font-size:9px;font-weight:600;color:#a855f7;letter-spacing:.12em;text-transform:uppercase;">Grafana · 交互模式 03</div>
+      <h3 style="font-size:20px;font-weight:700;color:#f1f5f9;line-height:1.2;">Agentic 工具调用 &amp; MCP 集成</h3>
+    </div>
+  </div>
+  <p style="font-size:13px;color:#64748b;margin-bottom:28px;max-width:680px;">Grafana Assistant 不只是"聊天"——它是一个 MCP 驱动的 Agent，可以调用 GitHub 提 PR、访问 Slack、操作 Grafana 本身，甚至连接自定义工具。用户在对话框里审批 / 拒绝每个工具调用。</p>
+
+  <!-- 核心截图：GitHub 工具调用 Allow/Deny -->
+  <div class="screenshots-grid cols-2" style="margin-bottom:20px;">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:340px;">
+        <img src="AI_Report_Assets/grafana_shot_05.png" alt="Agentic 工具调用：GitHub Allow/Deny" style="width:100%;height:100%;object-fit:cover;object-position:top;"/>
+      </div>
+      <div class="caption">Agentic 模式全流程：分析 Flame Graph → 发现 GC 问题 → 调用 GitHub 工具（用户 Allow/Deny 审批）→ 提出创建 PR 修复</div>
+      <div class="pattern-tag" style="background:rgba(168,85,247,.2);color:#c084fc;">工具审批 UI</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <!-- 工具调用流程拆解 -->
+      <div style="background:rgba(168,85,247,0.05);border:1px solid rgba(168,85,247,0.15);border-radius:12px;padding:16px;flex:1;">
+        <div style="font-size:10px;font-weight:600;color:#a855f7;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;">Agentic 执行流程</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:flex-start;gap:10px;">
+            <div style="width:20px;height:20px;border-radius:50%;background:rgba(244,104,0,.2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fb923c;flex-shrink:0;">1</div>
+            <div style="font-size:11px;color:#94a3b8;">用户提问 "分析 Flame Graph 性能问题"</div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:10px;">
+            <div style="width:20px;height:20px;border-radius:50%;background:rgba(168,85,247,.2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#c084fc;flex-shrink:0;">2</div>
+            <div style="font-size:11px;color:#94a3b8;">AI 分析 Pyroscope Flame Graph，发现 Regex GC 热点</div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:10px;">
+            <div style="width:20px;height:20px;border-radius:50%;background:rgba(59,130,246,.2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#93c5fd;flex-shrink:0;">3</div>
+            <div style="font-size:11px;color:#94a3b8;">AI 提议调用 GitHub MCP 工具查看源码（弹出 Allow/Deny）</div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:10px;">
+            <div style="width:20px;height:20px;border-radius:50%;background:rgba(16,185,129,.2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#6ee7b7;flex-shrink:0;">4</div>
+            <div style="font-size:11px;color:#94a3b8;">用户点击 Allow → AI 读取代码，定位 Regex 编译问题</div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:10px;">
+            <div style="width:20px;height:20px;border-radius:50%;background:rgba(239,68,68,.2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fca5a5;flex-shrink:0;">5</div>
+            <div style="font-size:11px;color:#94a3b8;">AI 提出修复方案并提议创建 GitHub PR（减少 ~35% CPU）</div>
+          </div>
+        </div>
+      </div>
+      <!-- 可连接的 MCP 工具 -->
+      <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:16px;flex:1;">
+        <div style="font-size:10px;font-weight:600;color:#334155;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;">可接入的 MCP 工具</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <span style="font-size:10px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.05);color:#64748b;border:1px solid rgba(255,255,255,.07);">GitHub Repos</span>
+          <span style="font-size:10px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.05);color:#64748b;border:1px solid rgba(255,255,255,.07);">GitHub Issues</span>
+          <span style="font-size:10px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.05);color:#64748b;border:1px solid rgba(255,255,255,.07);">GitHub PRs</span>
+          <span style="font-size:10px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.05);color:#64748b;border:1px solid rgba(255,255,255,.07);">Slack</span>
+          <span style="font-size:10px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.05);color:#64748b;border:1px solid rgba(255,255,255,.07);">Cloudflare</span>
+          <span style="font-size:10px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.05);color:#64748b;border:1px solid rgba(255,255,255,.07);">Grafana Cloud API</span>
+          <span style="font-size:10px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.05);color:#64748b;border:1px solid rgba(255,255,255,.07);">自定义 MCP Server</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(168,85,247,0.06);border-left-color:#a855f7;">
+    <h4 style="color:#c084fc;">关键设计：工具审批 UI = 保留人类控制权</h4>
+    <p>截图中最值得关注的是每个工具调用都会弹出一个 <strong style="color:#e2e8f0;">Allow / Deny / Always Allow</strong> 的确认卡片——用户看到 AI 要做什么，可以在每一步批准或拒绝。这不是性能开销，而是信任机制：运维场景里 AI 要访问 GitHub 代码或提 PR，没有明确审批是不可接受的。"Always Allow" 选项让熟悉的操作变成免打扰，同时保留对危险操作的把关。</p>
+  </div>
+</section>
+
+<!-- ── GRAFANA: Deep Investigation ── -->
+<section id="grafana-invest" class="product-section">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+    <div style="width:28px;height:28px;border-radius:8px;background:rgba(59,130,246,0.15);display:flex;align-items:center;justify-content:center;font-size:14px;">🔍</div>
+    <div>
+      <div style="font-size:9px;font-weight:600;color:#3b82f6;letter-spacing:.12em;text-transform:uppercase;">Grafana · 交互模式 04</div>
+      <h3 style="font-size:20px;font-weight:700;color:#f1f5f9;line-height:1.2;">Deep Investigation — 多 Agent 并行调查</h3>
+    </div>
+  </div>
+  <p style="font-size:13px;color:#64748b;margin-bottom:28px;max-width:680px;">切换到 Investigation 模式，多个专属 Agent 并行分析 Metrics / Logs / Traces / Profiles，最终输出结构化报告（Summary + Report + Timeline + Activity Log），还能一键从调查结果生成新 Dashboard。</p>
+
+  <div class="screenshots-grid cols-2" style="margin-bottom:16px;">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:300px;">
+        <img src="AI_Report_Assets/grafana_shot_06.png" alt="Deep Investigation 创建 Dashboard" style="width:100%;height:100%;object-fit:cover;object-position:top;"/>
+      </div>
+      <div class="caption">Investigation 完成后，AI 提议基于调查结果创建新 Dashboard（Cart Service Redis Connection Pool）——一键生成</div>
+      <div class="pattern-tag" style="background:rgba(59,130,246,.2);color:#93c5fd;">调查→生成 Dashboard</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:300px;">
+        <img src="AI_Report_Assets/grafana_shot_07.png" alt="AI 生成的 Redis Dashboard" style="width:100%;height:100%;object-fit:cover;object-position:top;"/>
+      </div>
+      <div class="caption">AI 生成完整 Dashboard 布局：4 行面板（SLO Error Rate / Root Cause / Performance Impact / Infrastructure Health），每块都有 AI 分析说明</div>
+      <div class="pattern-tag" style="background:rgba(59,130,246,.2);color:#93c5fd;">AI 生成 Dashboard</div>
+    </div>
+  </div>
+
+  <!-- 多 Agent 架构图 -->
+  <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:20px;margin-bottom:16px;">
+    <div style="font-size:10px;font-weight:600;color:#334155;letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px;">多 Agent 并行架构</div>
+    <div style="display:flex;gap:12px;align-items:flex-start;">
+      <!-- Lead investigator -->
+      <div style="background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.2);border-radius:10px;padding:12px 14px;min-width:120px;text-align:center;">
+        <div style="font-size:18px;margin-bottom:6px;">🧭</div>
+        <div style="font-size:10px;font-weight:600;color:#93c5fd;">Lead Investigator</div>
+        <div style="font-size:10px;color:#475569;margin-top:3px;">规划调查策略<br/>协调 Specialists</div>
+      </div>
+      <div style="color:#334155;font-size:20px;padding-top:20px;">→</div>
+      <!-- Specialists -->
+      <div style="display:flex;flex-direction:column;gap:6px;flex:1;">
+        <div style="display:flex;gap:6px;">
+          <div style="flex:1;background:rgba(244,104,0,.08);border:1px solid rgba(244,104,0,.2);border-radius:8px;padding:8px 10px;">
+            <div style="font-size:10px;font-weight:600;color:#fb923c;">Prometheus Agent</div>
+            <div style="font-size:10px;color:#475569;">查询 Metrics 异常</div>
+          </div>
+          <div style="flex:1;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;padding:8px 10px;">
+            <div style="font-size:10px;font-weight:600;color:#93c5fd;">Loki Agent</div>
+            <div style="font-size:10px;color:#475569;">扫描 Log 错误</div>
+          </div>
+          <div style="flex:1;background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.2);border-radius:8px;padding:8px 10px;">
+            <div style="font-size:10px;font-weight:600;color:#c084fc;">Tempo Agent</div>
+            <div style="font-size:10px;color:#475569;">分析慢 Traces</div>
+          </div>
+          <div style="flex:1;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:8px;padding:8px 10px;">
+            <div style="font-size:10px;font-weight:600;color:#6ee7b7;">Pyroscope Agent</div>
+            <div style="font-size:10px;color:#475569;">解读 Flame Graph</div>
+          </div>
+        </div>
+      </div>
+      <div style="color:#334155;font-size:20px;padding-top:20px;">→</div>
+      <!-- Reporter -->
+      <div style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.2);border-radius:10px;padding:12px 14px;min-width:120px;text-align:center;">
+        <div style="font-size:18px;margin-bottom:6px;">📋</div>
+        <div style="font-size:10px;font-weight:600;color:#6ee7b7;">Reporter</div>
+        <div style="font-size:10px;color:#475569;margin-top:3px;">汇编结构化报告<br/>生成 Dashboard</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Investigation 输出物 -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;">
+    <div style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:14px;">
+      <div style="font-size:10px;font-weight:600;color:#93c5fd;margin-bottom:6px;">Summary</div>
+      <div style="font-size:11px;color:#64748b;line-height:1.5;">快速状态更新 + 给团队的下一步行动建议，适合 stakeholder 沟通</div>
+    </div>
+    <div style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:14px;">
+      <div style="font-size:10px;font-weight:600;color:#c084fc;margin-bottom:6px;">Report</div>
+      <div style="font-size:11px;color:#64748b;line-height:1.5;">完整调查报告（Markdown 可编辑），包含每个 Agent 收集的查询和证据</div>
+    </div>
+    <div style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:14px;">
+      <div style="font-size:10px;font-weight:600;color:#6ee7b7;margin-bottom:6px;">Timeline</div>
+      <div style="font-size:11px;color:#64748b;line-height:1.5;">Agent 任务时间轴，用于复盘和事后分析（Post-mortem）</div>
+    </div>
+    <div style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:14px;">
+      <div style="font-size:10px;font-weight:600;color:#fdba74;margin-bottom:6px;">Activity Log</div>
+      <div style="font-size:11px;color:#64748b;line-height:1.5;">原始事件流 + Agent 执行的具体操作，可溯源、可重放</div>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(59,130,246,0.06);border-left-color:#3b82f6;">
+    <h4 style="color:#93c5fd;">调查 → Dashboard 的闭环：AI 不只分析，还能建设</h4>
+    <p>传统事故处理：调查 → 写 Post-mortem → 手工创建监控 Dashboard（可能永远不会做）。Grafana 的 Investigation 直接打通这条链路：调查结果可以一键转成 Dashboard，AI 根据调查中发现的关键指标自动布局面板。截图中 Redis Connection Pool 的 Dashboard 就是 AI 从一次调查直接生成的——4 个分析维度，每个面板都有对应的根因说明。这对运维团队的价值：调查的副产品就是监控体系的完善。</p>
+  </div>
+</section>
+
+<!-- ── DATADOG ── -->
+<section id="datadog" class="product-section">
+  <div class="product-header">
+    <div class="product-logo" style="background:rgba(123,22,255,0.15);font-size:24px;">🟣</div>
+    <div>
+      <div style="font-size:10px;font-weight:600;color:#7B16FF;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">Observability · 2023</div>
+      <h3 class="product-title">Datadog Bits AI</h3>
+      <p style="font-size:13px;color:#64748b;">双模式切换（全页 / 侧边）+ Watchdog AI 主动异常检测，覆盖 Web、Mobile、Slack</p>
+    </div>
+  </div>
+
+  <div class="product-meta">
+    <div class="meta-item"><div class="meta-label">AI 位置</div><div class="meta-value">全页模式 或<br/>当前页嵌入侧边栏</div></div>
+    <div class="meta-item"><div class="meta-label">触发方式</div><div class="meta-value">顶栏入口 / Slack 命令<br/>Watchdog 自动触发</div></div>
+    <div class="meta-item"><div class="meta-label">核心创新</div><div class="meta-value">双模式切换<br/>Watchdog 主动发声</div></div>
+  </div>
+
+  <div class="screenshots-grid cols-3" style="margin-bottom:10px;">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/datadog_01.png" alt="Datadog Bits 全页" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#0f0518,#1a0830)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#7B16FF;opacity:.4;\'><span style=\'font-size:11px\'>Bits AI 全页模式</span></div>'"/></div>
+      <div class="caption">Bits AI 全页对话模式 — 快捷操作导航首页，支持 Slack / Mobile 跨平台</div>
+      <div class="pattern-tag" style="background:rgba(123,22,255,.2);color:#c084fc;">全页模式</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/datadog_02.png" alt="Datadog Bits 侧边栏" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#0f0518,#1a0830)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#7B16FF;opacity:.4;\'><span style=\'font-size:11px\'>Bits AI 侧边栏模式</span></div>'"/></div>
+      <div class="caption">Bits AI 侧边栏模式 — Dashboard 不离屏，当前页 context 自动注入</div>
+      <div class="pattern-tag" style="background:rgba(123,22,255,.2);color:#c084fc;">侧边持久</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/datadog_03.png" alt="Datadog Watchdog" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#0f0518,#1a0830)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#7B16FF;opacity:.4;\'><span style=\'font-size:11px\'>Watchdog 主动异常检测</span></div>'"/></div>
+      <div class="caption">Watchdog AI — 24h 自动扫描异常，主动在 Feed 推送告警分析</div>
+      <div class="pattern-tag" style="background:rgba(239,68,68,.2);color:#fca5a5;">主动发声</div>
+    </div>
+  </div>
+  <div class="screenshots-grid cols-3">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:160px;"><img src="AI_Report_Assets/datadog_04.png" alt="Datadog Bits 对话详情" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#0f0518,#1a0830)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#7B16FF;opacity:.4;\'><span style=\'font-size:11px\'>Bits AI 对话详情</span></div>'"/></div>
+      <div class="caption">对话中内嵌图表结果 — AI 回复直接渲染 Metric 数据</div>
+      <div class="pattern-tag" style="background:rgba(123,22,255,.2);color:#c084fc;">内嵌图表</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:160px;"><img src="AI_Report_Assets/datadog_05.png" alt="Datadog Bits 建议问题" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#0f0518,#1a0830)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#7B16FF;opacity:.4;\'><span style=\'font-size:11px\'>Bits AI 建议问题</span></div>'"/></div>
+      <div class="caption">基于当前 Dashboard 自动生成建议问题 chip — 消除空白框焦虑</div>
+      <div class="pattern-tag" style="background:rgba(123,22,255,.2);color:#c084fc;">建议起点</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:160px;"><img src="AI_Report_Assets/datadog_06.png" alt="Datadog Mobile" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#0f0518,#1a0830)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#7B16FF;opacity:.4;\'><span style=\'font-size:11px\'>Datadog Mobile App</span></div>'"/></div>
+      <div class="caption">Mobile App 中的 Bits AI — 随时随地查询，Slack 集成同步告警</div>
+      <div class="pattern-tag" style="background:rgba(239,68,68,.2);color:#fca5a5;">跨平台</div>
+    </div>
+  </div>
+
+  <div class="patterns-list">
+    <span class="pattern-pill" style="background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.25);color:#93c5fd;">双模式切换</span>
+    <span class="pattern-pill" style="background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.25);color:#fca5a5;">主动推送</span>
+    <span class="pattern-pill" style="background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.25);color:#6ee7b7;">跨平台 (Web/Mobile/Slack)</span>
+    <span class="pattern-pill" style="background:rgba(249,115,22,.1);border-color:rgba(249,115,22,.25);color:#fdba74;">结果内嵌对话</span>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(123,22,255,0.06);border-left-color:#7B16FF;">
+    <h4 style="color:#c084fc;">🔑 最值得借鉴：双模式 + Watchdog 主动发声</h4>
+    <p>双模式切换解决了"专注调查"和"快速问答"两种不同场景的需求——全页模式适合深度分析，侧边模式适合边看 Dashboard 边提问。Watchdog 的主动发声是最大亮点：AI 不等你问，持续监控所有指标，发现异常后主动在对话流里推一条消息。对运维来说，这意味着 AI 是 24h 待命的告警分析员，而不只是一个搜索框。</p>
+  </div>
+</section>
+
+<!-- ── KIBANA ── -->
+<section id="kibana" class="product-section">
+  <div class="product-header">
+    <div class="product-logo" style="background:rgba(0,191,179,0.15);font-size:24px;">🟦</div>
+    <div>
+      <div style="font-size:10px;font-weight:600;color:#00BFB3;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">Observability · Elastic</div>
+      <h3 class="product-title">Kibana AI Assistant</h3>
+      <p style="font-size:13px;color:#64748b;">自然语言 → ES|QL 完整管线，快捷键呼出，查询语言学习辅助</p>
+    </div>
+  </div>
+
+  <div class="product-meta">
+    <div class="meta-item"><div class="meta-label">AI 位置</div><div class="meta-value">顶栏按钮呼出<br/>快捷键 Cmd+;</div></div>
+    <div class="meta-item"><div class="meta-label">核心管线</div><div class="meta-value">NL → ES|QL → 执行<br/>→ 可视化 → 可编辑</div></div>
+    <div class="meta-item"><div class="meta-label">特色</div><div class="meta-value">双向翻译<br/>ES|QL IDE 内嵌</div></div>
+  </div>
+
+  <div class="screenshots-grid cols-2" style="margin-bottom:10px;">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/kibana_01.webp" alt="Kibana AI 助手" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#001312,#001e1c)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#00BFB3;opacity:.4;\'><span style=\'font-size:11px\'>Kibana AI 助手界面</span></div>'"/></div>
+      <div class="caption">Kibana AI Assistant — 自然语言提问，AI 解析意图并生成 ES|QL</div>
+      <div class="pattern-tag" style="background:rgba(0,191,179,.2);color:#2dd4bf;">NL 入口</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/kibana_02.webp" alt="Kibana ES|QL" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#001312,#001e1c)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#00BFB3;opacity:.4;\'><span style=\'font-size:11px\'>ES|QL IDE + AI 辅助</span></div>'"/></div>
+      <div class="caption">ES|QL IDE — AI 生成可编辑查询 + 字段自动补全 + 语法高亮</div>
+      <div class="pattern-tag" style="background:rgba(0,191,179,.2);color:#2dd4bf;">NL→ES|QL</div>
+    </div>
+  </div>
+  <div class="screenshots-grid cols-3">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:160px;"><img src="AI_Report_Assets/kibana_03.png" alt="Kibana 查询执行结果" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#001312,#001e1c)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#00BFB3;opacity:.4;\'><span style=\'font-size:11px\'>查询结果可视化</span></div>'"/></div>
+      <div class="caption">查询执行 → 自动渲染图表 → 一键加入 Dashboard</div>
+      <div class="pattern-tag" style="background:rgba(0,191,179,.2);color:#2dd4bf;">执行→可视化</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:160px;"><img src="AI_Report_Assets/kibana_06.gif" alt="Kibana AI 交互动图" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#001312,#001e1c)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#00BFB3;opacity:.4;\'><span style=\'font-size:11px\'>AI 交互流程</span></div>'"/></div>
+      <div class="caption">完整交互动图 — NL 输入 → ES|QL 生成 → 执行 → 可视化全流程</div>
+      <div class="pattern-tag" style="background:rgba(0,191,179,.2);color:#2dd4bf;">全流程动图</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:160px;"><img src="AI_Report_Assets/kibana_07.png" alt="Kibana Observability AI" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#001312,#001e1c)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#00BFB3;opacity:.4;\'><span style=\'font-size:11px\'>Observability AI</span></div>'"/></div>
+      <div class="caption">Observability AI — ES|QL 转 Query DSL，双向翻译降低学习成本</div>
+      <div class="pattern-tag" style="background:rgba(0,191,179,.2);color:#2dd4bf;">双向翻译</div>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(0,191,179,0.06);border-left-color:#00BFB3;">
+    <h4 style="color:#2dd4bf;">🔑 最值得借鉴：完整的 NL → 执行 → 可视化管线</h4>
+    <p>Kibana 最完整地展示了"语言变可视化"的全链路：自然语言 → AI 生成 ES|QL → 在 IDE 里展示可编辑的查询 → 执行 → 渲染为图表 → 可一键加入 Dashboard。每一步用户都能介入和修改，没有黑盒。这对运维 Dashboard 的启发是：AI 的输出应该是"可检验的"，而不只是一段文字结论。</p>
+  </div>
+</section>
+
+<!-- ── SPLUNK ── -->
+<section id="splunk" class="product-section">
+  <div class="product-header">
+    <div class="product-logo" style="background:rgba(226,0,130,0.15);font-size:24px;">🔴</div>
+    <div>
+      <div style="font-size:10px;font-weight:600;color:#E20082;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">Observability · Splunk</div>
+      <h3 class="product-title">Splunk AI Assistant for SPL</h3>
+      <p style="font-size:13px;color:#64748b;">生成 / 解释 / 文档 三模式，模板生成而非最终答案，保留用户控制权</p>
+    </div>
+  </div>
+
+  <div class="product-meta">
+    <div class="meta-item"><div class="meta-label">AI 位置</div><div class="meta-value">独立功能区<br/>三个 Tab 模式</div></div>
+    <div class="meta-item"><div class="meta-label">三模式</div><div class="meta-value">① 写 SPL<br/>② 解释 SPL<br/>③ 查文档</div></div>
+    <div class="meta-item"><div class="meta-label">输出策略</div><div class="meta-value">模板起点<br/>非直接执行</div></div>
+  </div>
+
+  <div class="screenshots-grid cols-2">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:220px;"><img src="AI_Report_Assets/splunk_01.avif" alt="Splunk AI 写 SPL" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#200010,#380020)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#E20082;opacity:.4;\'><span style=\'font-size:11px\'>Splunk AI — 写 SPL 模式</span></div>'"/></div>
+      <div class="caption">写 SPL 模式 — NL 描述 → 生成 SPL 模板</div>
+      <div class="pattern-tag" style="background:rgba(226,0,130,.2);color:#f472b6;">生成模板</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:220px;"><img src="AI_Report_Assets/splunk_02.avif" alt="Splunk AI 解释 SPL" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#200010,#380020)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#E20082;opacity:.4;\'><span style=\'font-size:11px\'>Splunk AI — 解释 SPL 模式</span></div>'"/></div>
+      <div class="caption">解释 SPL 模式 — 粘贴查询 → 逐行解释</div>
+      <div class="pattern-tag" style="background:rgba(226,0,130,.2);color:#f472b6;">推理透明</div>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(226,0,130,0.06);border-left-color:#E20082;">
+    <h4 style="color:#f472b6;">🔑 最值得借鉴：三模式分离 + 模板而非直接执行</h4>
+    <p>把"生成""解释""查文档"拆成三个明确入口，对应三种不同的用户意图——这比一个"全能对话框"更清晰。"模板起点"策略特别值得学习：AI 不直接执行，而是生成一个可编辑的起点，用户要手动点"在搜索里打开"再执行。这看似多一步，实则保留了用户的控制感和学习机会，特别适合运维这种高风险操作场景。</p>
+  </div>
+</section>
+
+<!-- ── TABLEAU ── -->
+<section id="tableau" class="product-section">
+  <div class="product-header">
+    <div class="product-logo" style="background:rgba(31,119,180,0.15);font-size:24px;">🔵</div>
+    <div>
+      <div style="font-size:10px;font-weight:600;color:#1F77B4;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">BI · Salesforce</div>
+      <h3 class="product-title">Tableau Agent + Tableau Pulse</h3>
+      <p style="font-size:13px;color:#64748b;">NL → 可交互图表，Pulse 主动洞察推送，两种截然不同的 AI 交互哲学</p>
+    </div>
+  </div>
+
+  <div class="product-meta">
+    <div class="meta-item"><div class="meta-label">AI 位置</div><div class="meta-value">工作表内嵌侧边栏<br/>(Agent)</div></div>
+    <div class="meta-item"><div class="meta-label">Pulse 模式</div><div class="meta-value">无对话框<br/>主动推送 Slack/邮件</div></div>
+    <div class="meta-item"><div class="meta-label">输出</div><div class="meta-value">可交互图表<br/>（非截图）</div></div>
+  </div>
+
+  <div class="screenshots-grid cols-3">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/tableau_01.png" alt="Tableau Agent 侧边栏" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#030f1c,#071b30)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#1F77B4;opacity:.4;\'><span style=\'font-size:11px\'>Tableau Agent 侧边栏</span></div>'"/></div>
+      <div class="caption">Tableau Agent — 侧边对话 + 建议问题</div>
+      <div class="pattern-tag" style="background:rgba(31,119,180,.2);color:#60a5fa;">侧边持久</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/tableau_02.png" alt="Tableau NL 图表生成" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#030f1c,#071b30)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#1F77B4;opacity:.4;\'><span style=\'font-size:11px\'>NL 生成可交互图表</span></div>'"/></div>
+      <div class="caption">NL → 生成可交互 Viz — 非截图，可继续操作</div>
+      <div class="pattern-tag" style="background:rgba(31,119,180,.2);color:#60a5fa;">内嵌可视化</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/tableau_03.png" alt="Tableau Pulse" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#030f1c,#071b30)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#1F77B4;opacity:.4;\'><span style=\'font-size:11px\'>Tableau Pulse 主动推送</span></div>'"/></div>
+      <div class="caption">Tableau Pulse — 自动排名洞察，推送到 Slack/邮件</div>
+      <div class="pattern-tag" style="background:rgba(239,68,68,.2);color:#fca5a5;">主动发声</div>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(31,119,180,0.06);border-left-color:#1F77B4;">
+    <h4 style="color:#60a5fa;">🔑 最值得借鉴：Pulse 的"反向"哲学</h4>
+    <p>Tableau Pulse 完全颠覆了"用户问 → AI 答"的范式。它不设对话框，而是 AI 持续分析所有定义的指标，自动生成排名洞察，按优先级推送给订阅用户。对运维来说意义重大：凌晨3点 NPU 利用率突然飙升，用户睡着了根本不会去问 AI——但如果 AI 会主动发消息/邮件，这个问题就被覆盖了。响应式 AI + 主动推送 AI 应该同时存在，缺一不可。</p>
+  </div>
+</section>
+
+<!-- ── POWER BI ── -->
+<section id="powerbi" class="product-section">
+  <div class="product-header">
+    <div class="product-logo" style="background:rgba(242,200,17,0.15);font-size:24px;">🟡</div>
+    <div>
+      <div style="font-size:10px;font-weight:600;color:#d4a800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">BI · Microsoft</div>
+      <h3 class="product-title">Power BI Copilot</h3>
+      <p style="font-size:13px;color:#64748b;">聊天气泡里渲染真实 Report Visual，报告范围 vs. 跨域双模式，最强视觉透明度</p>
+    </div>
+  </div>
+
+  <div class="product-meta">
+    <div class="meta-item"><div class="meta-label">三种 AI 位置</div><div class="meta-value">① 报告右侧窗格<br/>② 跨报告全页<br/>③ App 范围全页</div></div>
+    <div class="meta-item"><div class="meta-label">最大亮点</div><div class="meta-value">回复里嵌真实图表<br/>（非描述性文字）</div></div>
+    <div class="meta-item"><div class="meta-label">范围控制</div><div class="meta-value">当前报告 or<br/>全工作区可访问数据</div></div>
+  </div>
+
+  <div class="screenshots-grid cols-2-1">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:260px;"><img src="AI_Report_Assets/powerbi_01.png" alt="Power BI Copilot" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#1a1500,#2d2300)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#d4a800;opacity:.4;\'><span style=\'font-size:11px\'>Power BI Copilot 右侧窗格</span></div>'"/></div>
+      <div class="caption">Copilot 右侧窗格 — 聊天内渲染真实 Report Visual</div>
+      <div class="pattern-tag" style="background:rgba(242,200,17,.15);color:#fbbf24;">内嵌真实图表</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div class="screenshot-card" onclick="openLightbox(this)" style="flex:1;">
+        <div class="img-placeholder" style="height:120px;"><img src="AI_Report_Assets/powerbi_02.png" alt="Power BI 独立 Copilot" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#1a1500,#2d2300)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#d4a800;opacity:.4;padding:16px;\'><span style=\'font-size:11px\'>独立 Copilot (跨报告)</span></div>'"/></div>
+        <div class="caption">独立全页 Copilot — 可查询全工作区所有报告</div>
+        <div class="pattern-tag" style="background:rgba(242,200,17,.15);color:#fbbf24;">跨域查询</div>
+      </div>
+      <div class="screenshot-card" onclick="openLightbox(this)" style="flex:1;">
+        <div class="img-placeholder" style="height:120px;"><img src="AI_Report_Assets/powerbi_03.png" alt="Power BI 摘要邮件" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#1a1500,#2d2300)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#d4a800;opacity:.4;padding:16px;\'><span style=\'font-size:11px\'>AI 摘要嵌入订阅邮件</span></div>'"/></div>
+        <div class="caption">AI 摘要嵌入订阅邮件 — 离线也能获得洞察</div>
+        <div class="pattern-tag" style="background:rgba(239,68,68,.2);color:#fca5a5;">主动推送</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(242,200,17,0.05);border-left-color:#d4a800;">
+    <h4 style="color:#fbbf24;">🔑 最值得借鉴：回复里嵌真实 Visual</h4>
+    <p>Power BI 的 Copilot 不在回复里写"根据数据显示，Q3 销售额同比增长 12%"——它直接把对应的 Report Visual（图表）渲染在对话气泡里。用户看到的是真实数据，而不是 AI 的文字摘要。这建立了更强的信任感，同时减少了"那我去 Dashboard 里确认一下"的摩擦。对运维 Dashboard 的启示：AI 回复里嵌 mini-card（我们设计里的 inline card 思路），价值远高于纯文字回答。</p>
+  </div>
+</section>
+
+<!-- ── THOUGHTSPOT ── -->
+<section id="thoughtspot" class="product-section">
+  <div class="product-header">
+    <div class="product-logo" style="background:rgba(42,180,232,0.15);font-size:24px;">🔷</div>
+    <div>
+      <div style="font-size:10px;font-weight:600;color:#2AB4E8;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">Analytics · 2024</div>
+      <h3 class="product-title">ThoughtSpot Spotter</h3>
+      <p style="font-size:13px;color:#64748b;">三路精炼机制（对话 + Token搜索 + 下钻），Agentic AI Analyst，结果全部可交互</p>
+    </div>
+  </div>
+
+  <div class="product-meta">
+    <div class="meta-item"><div class="meta-label">AI 位置</div><div class="meta-value">全页对话<br/>或嵌入 Liveboard</div></div>
+    <div class="meta-item"><div class="meta-label">三路精炼</div><div class="meta-value">① 对话追问<br/>② Token 精确搜索<br/>③ 图表下钻</div></div>
+    <div class="meta-item"><div class="meta-label">特色</div><div class="meta-value">自我检验<br/>主动建议后续问题</div></div>
+  </div>
+
+  <div class="screenshots-grid cols-3">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:220px;"><img src="AI_Report_Assets/thoughtspot_01.png" alt="ThoughtSpot Spotter 对话入口" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#020e17,#051c2e)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#2AB4E8;opacity:.4;\'><span style=\'font-size:11px\'>ThoughtSpot Spotter 入口</span></div>'"/></div>
+      <div class="caption">Spotter 对话主界面 — 自然语言提问 + 建议问题 chip</div>
+      <div class="pattern-tag" style="background:rgba(42,180,232,.2);color:#38bdf8;">对话入口</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:220px;"><img src="AI_Report_Assets/thoughtspot_03.jpg" alt="ThoughtSpot Spotter 结果可视化" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#020e17,#051c2e)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#2AB4E8;opacity:.4;\'><span style=\'font-size:11px\'>Spotter 结果可交互图表</span></div>'"/></div>
+      <div class="caption">AI 回复即可交互图表 — 支持继续对话 / Token 搜索 / 图表下钻三路精炼</div>
+      <div class="pattern-tag" style="background:rgba(42,180,232,.2);color:#38bdf8;">三路精炼</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:220px;"><img src="AI_Report_Assets/thoughtspot_04.png" alt="ThoughtSpot Liveboard 嵌入提问" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#020e17,#051c2e)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#2AB4E8;opacity:.4;\'><span style=\'font-size:11px\'>Liveboard 内嵌对话</span></div>'"/></div>
+      <div class="caption">Liveboard 嵌入模式 — 点击图表锚定上下文，直接追问特定数据点</div>
+      <div class="pattern-tag" style="background:rgba(42,180,232,.2);color:#38bdf8;">上下文锚定</div>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(42,180,232,0.06);border-left-color:#2AB4E8;">
+    <h4 style="color:#38bdf8;">🔑 最值得借鉴：三路精炼 + 结果全可交互</h4>
+    <p>用户得到 AI 回复后，有三条深入路径：继续用自然语言追问（模糊探索）、切换到 Token 精确搜索（精确过滤）、直接点击图表下钻（视觉探索）。这三条路对应三种不同的认知状态，而不是强迫用户只能"再输一句话"。另外，Spotter 的所有输出结果都是可交互的真实图表——没有"死图"，每个结果都是下一轮分析的起点。</p>
+  </div>
+</section>
+
+<!-- ── SIGMA ── -->
+<section id="sigma" class="product-section">
+  <div class="product-header">
+    <div class="product-logo" style="background:rgba(124,58,237,0.15);font-size:24px;">🟪</div>
+    <div>
+      <div style="font-size:10px;font-weight:600;color:#7C3AED;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;">Analytics · 2024</div>
+      <h3 class="product-title">Sigma Ask Sigma</h3>
+      <p style="font-size:13px;color:#64748b;">思维链完全透明 + 点击任意步骤纠错，一键将结果转为可编辑工作表</p>
+    </div>
+  </div>
+
+  <div class="product-meta">
+    <div class="meta-item"><div class="meta-label">AI 位置</div><div class="meta-value">主页独立入口<br/>大输入框</div></div>
+    <div class="meta-item"><div class="meta-label">透明机制</div><div class="meta-value">分步推理展示<br/>每步可点击纠正</div></div>
+    <div class="meta-item"><div class="meta-label">无缝衔接</div><div class="meta-value">一键转可编辑工作表<br/>保留生成逻辑</div></div>
+  </div>
+
+  <div class="screenshots-grid cols-3">
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/sigma_01.png" alt="Sigma Ask 入口" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#0d0520,#180a35)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#7C3AED;opacity:.4;\'><span style=\'font-size:11px\'>Ask Sigma 主页入口</span></div>'"/></div>
+      <div class="caption">Ask Sigma 主页 — 大输入框 + 自动识别数据源，降低起点门槛</div>
+      <div class="pattern-tag" style="background:rgba(124,58,237,.2);color:#a78bfa;">降低起点门槛</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/sigma_03.jpg" alt="Sigma 思维链推理步骤" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#0d0520,#180a35)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#7C3AED;opacity:.4;\'><span style=\'font-size:11px\'>思维链 + 点击纠错</span></div>'"/></div>
+      <div class="caption">思维链展示 — 每个推理步骤可点击修改，建立信任感</div>
+      <div class="pattern-tag" style="background:rgba(124,58,237,.2);color:#a78bfa;">推理透明</div>
+    </div>
+    <div class="screenshot-card" onclick="openLightbox(this)">
+      <div class="img-placeholder" style="height:200px;"><img src="AI_Report_Assets/sigma_05.png" alt="Sigma 转工作表" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.background='linear-gradient(135deg,#0d0520,#180a35)';this.style.display='none';this.parentElement.innerHTML+='<div style=\'display:flex;flex-direction:column;align-items:center;gap:8px;color:#7C3AED;opacity:.4;\'><span style=\'font-size:11px\'>一键转可编辑工作表</span></div>'"/></div>
+      <div class="caption">一键转工作表 — 对话结果无缝衔接到可编辑分析模式</div>
+      <div class="pattern-tag" style="background:rgba(124,58,237,.2);color:#a78bfa;">无缝交接</div>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="background:rgba(124,58,237,0.06);border-left-color:#7C3AED;">
+    <h4 style="color:#a78bfa;">🔑 最值得借鉴：思维链透明 + 点击任意步骤纠错</h4>
+    <p>当 AI 分析"XYZ01 昨天推理为什么慢"时，它不只给你一个结论——它展示每一步推理：`① 锁定 XYZ01 → ② 筛选时间范围 04/26 → ③ 找到 TTFT > 1000ms 的服务 → ④ 关联 NPU 利用率 → ⑤ 发现 Node-07 过热`。用户看到推理过程，可以在 ③ 那步说"不对，我要看 TTFT > 500ms 的"，然后 AI 从那步重新执行。这是建立用户信任的最有效方式——不是盲目信任 AI 结论，而是理解并验证推理过程。</p>
+  </div>
+</section>
+
+
+<!-- Footer -->
+<section style="padding:40px 60px;background:#050911;border-bottom:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <div>
+      <div style="font-size:12px;color:#1e3a5f;">AI Dashboard 交互模式研究报告 · 2026</div>
+      <div style="font-size:11px;color:#0f1e30;margin-top:4px;">覆盖 Grafana / Datadog / Kibana / Splunk / Tableau / Power BI / ThoughtSpot / Sigma</div>
+    </div>
+    <div style="font-size:10px;color:#0f1e30;">UX Research · Dashboard Design</div>
+  </div>
+</section>
+
+</main>
+
+<!-- ─── Lightbox ──────────────────────────────────────────── -->
+<div id="lightbox" onclick="closeLightbox()">
+  <button id="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img id="lightbox-img" src="" alt=""/>
+  <div id="lightbox-caption"></div>
+</div>
+
+<script>
+// ── Scroll Spy ──
+const navItems = document.querySelectorAll('.nav-item[href^="#"]');
+const sections = document.querySelectorAll('section[id]');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      navItems.forEach(n => n.classList.remove('active'));
+      const match = document.querySelector(`.nav-item[href="#${e.target.id}"]`);
+      if (match) match.classList.add('active');
+    }
+  });
+}, { rootMargin: '-30% 0px -60% 0px' });
+sections.forEach(s => observer.observe(s));
+
+// ── Lightbox ──
+function openLightbox(card) {
+  const img = card.querySelector('img');
+  const caption = card.querySelector('.caption');
+  if (!img || img.style.display === 'none') return;
+  const lb = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lightbox-img');
+  const lbCap = document.getElementById('lightbox-caption');
+  lbImg.src = img.src;
+  lbImg.alt = img.alt;
+  lbCap.textContent = caption ? caption.textContent : '';
+  lb.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+// ── Fade in on scroll ──
+const fadeEls = document.querySelectorAll('.product-section');
+const fadeObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.style.opacity = '1';
+      e.target.style.transform = 'translateY(0)';
+    }
+  });
+}, { threshold: 0.05 });
+fadeEls.forEach(el => {
+  el.style.opacity = '0';
+  el.style.transform = 'translateY(16px)';
+  el.style.transition = 'opacity .5s ease, transform .5s ease';
+  fadeObs.observe(el);
+});
+</script>
+</body>
+</html>
